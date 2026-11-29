@@ -41,8 +41,13 @@ extension's local storage.
 
 ## Installation
 
-Firefox 140 or later is required. To load the extension from source until Firefox restarts,
-follow these steps.
+[Install Volume Control from Mozilla Add-ons](https://addons.mozilla.org/en-US/firefox/addon/volume-control-booster/)
+
+Firefox 140 or later is required.
+
+### Temporary installation from source
+
+The extension will stay loaded until Firefox restarts.
 
 1. Open `about:debugging#/runtime/this-firefox`.
 2. Click **Load Temporary Add-on…** and select `manifest.json` from this folder.
