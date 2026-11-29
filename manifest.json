@@ -1,0 +1,52 @@
+{
+  "manifest_version": 3,
+  "name": "Volume Control",
+  "version": "1.2.1",
+  "description": "Громкость каждой вкладки отдельно (до 500%), выравнивание громкости, «чистый голос» и запоминание настроек для сайтов.",
+
+  "icons": {
+    "48": "icons/icon.svg",
+    "96": "icons/icon.svg"
+  },
+
+  "permissions": ["storage"],
+  "host_permissions": ["<all_urls>"],
+
+  "background": {
+    "scripts": ["background.js"]
+  },
+
+  "action": {
+    "default_title": "Volume Control",
+    "default_popup": "popup/popup.html",
+    "default_icon": "icons/icon.svg"
+  },
+
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content/page-hook.js"],
+      "world": "MAIN",
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true
+    },
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content/content.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true
+    }
+  ],
+
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "{b1633894-8c48-4222-b739-87bc0be2e1cd}",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    }
+  }
+}

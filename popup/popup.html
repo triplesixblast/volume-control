@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Volume Control</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <section id="current" class="volume-block">
+    <div class="tab-info">
+      <img class="favicon" alt="">
+      <span class="title"></span>
+    </div>
+
+    <output class="value big">100%</output>
+
+    <div class="slider-wrap">
+      <input class="slider" type="range" min="0" max="500" step="1" value="100"
+             aria-label="Громкость текущей вкладки">
+      <span class="mark-100" aria-hidden="true"></span>
+    </div>
+
+    <div class="presets">
+      <button type="button" data-value="0">0%</button>
+      <button type="button" data-value="50">50%</button>
+      <button type="button" data-value="100">100%</button>
+      <button type="button" data-value="200">200%</button>
+      <button type="button" data-value="300">300%</button>
+      <button type="button" data-value="500">500%</button>
+    </div>
+
+    <details class="settings" id="settings">
+      <summary>
+        <span class="settings-title">Настройки</span>
+        <span class="settings-active" id="settings-active"></span>
+        <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"
+                stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </summary>
+
+      <div class="switches">
+        <label class="switch-row">
+          <input type="checkbox" class="visually-hidden" data-setting="level">
+          <span class="switch" aria-hidden="true"></span>
+          <span>
+            <span class="switch-title">Выровнять громкость</span>
+            <span class="switch-hint">Тихое — громче, громкое — тише. Для фильмов и ночного просмотра.</span>
+          </span>
+        </label>
+
+        <label class="switch-row">
+          <input type="checkbox" class="visually-hidden" data-setting="voice">
+          <span class="switch" aria-hidden="true"></span>
+          <span>
+            <span class="switch-title">Чистый голос</span>
+            <span class="switch-hint">Убирает гул и шипение, делает речь разборчивее. Для лекций, подкастов и стримов.</span>
+          </span>
+        </label>
+
+        <label class="switch-row site-row" id="site-row" hidden>
+          <input type="checkbox" class="visually-hidden" id="remember-site">
+          <span class="switch" aria-hidden="true"></span>
+          <span>
+            <span class="switch-title">Запомнить для <span id="site-name"></span></span>
+            <span class="switch-hint">Громкость и обработка будут включаться на этом сайте сами.</span>
+          </span>
+        </label>
+      </div>
+    </details>
+
+    <p id="unavailable" class="note" hidden>
+      На этой странице регулировка не работает. Если страница была открыта до установки
+      расширения, обновите её (F5). На служебных страницах Firefox (about:, магазин дополнений,
+      просмотр PDF) расширениям работать запрещено.
+    </p>
+  </section>
+
+  <section id="others-section" hidden>
+    <h2>Другие вкладки со звуком</h2>
+    <ul id="others"></ul>
+  </section>
+
+  <template id="row-template">
+    <li class="volume-block row">
+      <button type="button" class="tab-info" title="Перейти к вкладке">
+        <img class="favicon" alt="">
+        <span class="title"></span>
+      </button>
+      <div class="row-controls">
+        <input class="slider" type="range" min="0" max="500" step="1" value="100"
+               aria-label="Громкость вкладки">
+        <output class="value">100%</output>
+        <label class="chip" title="Выровнять громкость">
+          <input type="checkbox" class="visually-hidden" data-setting="level"
+                 aria-label="Выровнять громкость">
+          <span aria-hidden="true">≈</span>
+        </label>
+        <label class="chip" title="Чистый голос">
+          <input type="checkbox" class="visually-hidden" data-setting="voice"
+                 aria-label="Чистый голос">
+          <span aria-hidden="true">
+            <svg viewBox="0 0 16 16">
+              <rect x="5.5" y="1.5" width="5" height="8" rx="2.5" fill="currentColor"/>
+              <path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2.5" fill="none" stroke="currentColor"
+                    stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </span>
+        </label>
+      </div>
+    </li>
+  </template>
+
+  <script src="popup.js"></script>
+</body>
+</html>

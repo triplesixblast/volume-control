@@ -1,0 +1,8 @@
+web-ext-artifacts/
+*.zip
+*.xpi
+.amo-upload-uuid
+node_modules/
+.idea/
+.vscode/
+.DS_Store
