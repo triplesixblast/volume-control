@@ -39,7 +39,7 @@
 
 ## Установка
 
-[Установить Volume Control из Mozilla Add-ons](https://addons.mozilla.org/en-US/firefox/addon/volume-control-booster/)
+[Установить Volume Control из Mozilla Add-ons](https://addons.mozilla.org/en-US/firefox/addon/volume-control-service/)
 
 Нужен Firefox 140 или новее.
 
