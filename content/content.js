@@ -20,6 +20,9 @@
   let volume = 1;
   let level = false;
   let voice = false;
+  let compatibility = false;
+  let initialized = false;
+  let pendingState;
 
   let ctx = null;
   let input = null;
@@ -30,6 +33,8 @@
 
   const tracked = new Set();
   const state = new WeakMap();
+  const supportPorts = new Map();
+  let supportQueued = false;
 
   const clamp = (v) => (Number.isFinite(v) ? Math.min(MAX_VOLUME, Math.max(0, v)) : 1);
   const untouched = () => volume === 1 && !level && !voice;
@@ -93,75 +98,94 @@
     if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
   }
 
-  function canUseWebAudio(el) {
-    if (el.srcObject) return true;
-    const src = el.currentSrc || el.src;
-    if (!src) return undefined;
-    if (el.crossOrigin) return true;
+  function canUseWebAudio(el, resource) {
+    if (compatibility) return false;
+    if (el.srcObject || el.crossOrigin) return true;
     try {
-      const url = new URL(src, document.baseURI);
+      const url = new URL(resource, document.baseURI);
       return url.protocol === 'data:' || url.origin === location.origin;
     } catch {
       return false;
     }
   }
 
-  function attach(el) {
-    const webAudio = canUseWebAudio(el);
-    if (webAudio === undefined) return null;
-
-    if (webAudio) {
-      try {
-        const graphInput = ensureGraph();
-        const source = ctx.createMediaElementSource(el);
-        source.connect(graphInput);
-        el.addEventListener('ended', () => {
-          if (!el.isConnected) forget(el);
-        });
-        return { source, connected: true };
-      } catch {}
-    }
-
-    const st = { source: null, base: el.volume, lastSet: null };
-    el.addEventListener('volumechange', () => onPageVolumeChange(el, st));
-    return st;
-  }
-
   function applyFallback(el, st) {
-    const target = Math.min(1, st.base * volume);
+    if (st.base === null) st.base = el.volume;
+    const target = st.base * Math.min(1, volume);
     st.lastSet = target;
     if (Math.abs(el.volume - target) > EPS) el.volume = target;
   }
 
   function onPageVolumeChange(el, st) {
+    scheduleSupport();
+    if (st.base === null) return;
     if (st.lastSet !== null && Math.abs(el.volume - st.lastSet) < EPS) return;
     st.base = el.volume;
     applyFallback(el, st);
   }
 
-  function apply(el) {
-    let st = state.get(el);
-    if (!st) {
-      if (untouched()) return;
-      st = attach(el);
-      if (!st) return;
-      state.set(el, st);
-    }
+  function supportFor(el, st) {
+    if (el.readyState < HTMLMediaElement.HAVE_METADATA) return '';
+    const resource = el.srcObject || el.currentSrc;
+    if (!resource) return '';
+    if (canUseWebAudio(el, resource) && st.failedResource !== resource) return 'full';
+    // A media element already connected to Web Audio cannot return to direct playback.
+    return st.source ? 'blocked' : 'limited';
+  }
 
+  function apply(el, st) {
+    if (!initialized) return;
+    const support = supportFor(el, st);
+    if (!support) return;
+
+    if (support === 'full' && !st.source && !untouched()) {
+      try {
+        const graphInput = ensureGraph();
+        st.source = ctx.createMediaElementSource(el);
+        st.source.connect(graphInput);
+        st.connected = true;
+        if (st.base !== null) {
+          const base = st.base;
+          st.base = null;
+          st.lastSet = null;
+          if (Math.abs(el.volume - base) > EPS) el.volume = base;
+        }
+      } catch {
+        st.failedResource = el.srcObject || el.currentSrc;
+      }
+    }
     if (st.source) {
       if (!st.connected) {
         st.source.connect(input);
         st.connected = true;
       }
       resumeAudio();
-    } else {
+    } else if (st.base !== null || (!untouched() && (support === 'limited' || st.failedResource))) {
       applyFallback(el, st);
     }
   }
 
+  function prepare(el) {
+    const existing = state.get(el);
+    if (existing) return existing;
+
+    const st = { source: null, connected: false, failedResource: null, base: null, lastSet: null };
+    state.set(el, st);
+    for (const type of ['play', 'playing', 'loadedmetadata', 'emptied', 'pause', 'ended']) {
+      el.addEventListener(type, () => {
+        if (type === 'emptied') st.failedResource = null;
+        if ((type === 'pause' || type === 'ended') && !el.isConnected) forget(el);
+        else track(el);
+      });
+    }
+    el.addEventListener('volumechange', () => onPageVolumeChange(el, st));
+    return st;
+  }
+
   function track(el) {
     tracked.add(el);
-    apply(el);
+    apply(el, prepare(el));
+    scheduleSupport();
   }
 
   function forget(el) {
@@ -171,33 +195,79 @@
       st.source.disconnect();
       st.connected = false;
     }
+    scheduleSupport();
   }
 
-  function scan() {
-    for (const el of document.querySelectorAll('audio, video')) tracked.add(el);
+  function supportSnapshot() {
+    const playing = new Set();
+    const idle = new Set();
+    for (const el of tracked) {
+      if (!el.isConnected && (el.paused || el.ended)) continue;
+      const support = supportFor(el, state.get(el));
+      if (!support) continue;
+      const active = !el.paused && !el.ended && !el.muted;
+      (active ? playing : idle).add(support);
+    }
+    return { playing: [...playing], idle: [...idle] };
+  }
+
+  function publishSupport(port, snapshot) {
+    try {
+      port.postMessage(snapshot);
+    } catch {
+      supportPorts.delete(port.name);
+    }
+  }
+
+  function scheduleSupport() {
+    if (supportQueued || !supportPorts.size) return;
+    supportQueued = true;
+    queueMicrotask(() => {
+      supportQueued = false;
+      if (!supportPorts.size) return;
+      const snapshot = supportSnapshot();
+      for (const port of supportPorts.values()) publishSupport(port, snapshot);
+    });
+  }
+
+  function watchSupport(name) {
+    if (!initialized || supportPorts.has(name)) return;
+    const port = browser.runtime.connect({ name });
+    supportPorts.set(name, port);
+    port.onDisconnect.addListener(() => supportPorts.delete(name));
+    for (const el of document.querySelectorAll('audio, video')) track(el);
+    publishSupport(port, supportSnapshot());
+  }
+
+  function announceFrame() {
+    if (initialized) browser.runtime.sendMessage({ type: 'media-ready' }).catch(() => {});
   }
 
   function applyAll() {
     updateGraph();
+    for (const el of document.querySelectorAll('audio, video')) {
+      prepare(el);
+      tracked.add(el);
+    }
     for (const el of tracked) {
       if (!el.isConnected && el.paused) {
         forget(el);
         continue;
       }
-      apply(el);
+      apply(el, state.get(el));
     }
+    scheduleSupport();
   }
 
   function setState(next) {
     volume = clamp(next.volume);
     level = next.level === true;
     voice = next.voice === true;
-    scan();
     applyAll();
   }
 
   const onMediaEvent = (e) => {
-    if (e.target instanceof HTMLMediaElement) track(e.target);
+    if (e.target instanceof HTMLMediaElement && !state.has(e.target)) track(e.target);
   };
   for (const type of ['play', 'playing', 'loadedmetadata']) {
     window.addEventListener(type, onMediaEvent, true);
@@ -211,18 +281,31 @@
     window.addEventListener(type, resumeAudio, { capture: true, passive: true });
   }
 
+  window.addEventListener('pagehide', () => {
+    for (const port of supportPorts.values()) port.disconnect();
+    supportPorts.clear();
+  });
+  window.addEventListener('pageshow', announceFrame);
+
   browser.runtime.onMessage.addListener((msg) => {
     if (msg?.type === 'set-state') {
-      setState(msg);
+      if (initialized) setState(msg);
+      else pendingState = msg;
     } else if (msg?.type === 'ping') {
       return Promise.resolve(true);
+    } else if (msg?.type === 'watch-media' && typeof msg.name === 'string') {
+      watchSupport(msg.name);
     }
   });
 
-  browser.runtime.sendMessage({ type: 'get-state' }).then(
-    (s) => {
-      if (s && (s.volume !== volume || s.level !== level || s.voice !== voice)) setState(s);
-    },
-    () => {},
-  );
+  browser.runtime.sendMessage({ type: 'get-state' })
+    .catch(() => null)
+    .then((s) => {
+      compatibility = s?.compatibility === true;
+      initialized = true;
+      const initial = pendingState ?? s;
+      pendingState = null;
+      if (initial && (initial.volume !== 1 || initial.level || initial.voice)) setState(initial);
+      announceFrame();
+    });
 })();

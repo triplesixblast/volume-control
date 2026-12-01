@@ -20,11 +20,16 @@ The extension interface is in Russian.
   automatically on future visits. Changes on that site are saved while the option is enabled.
 - **Toolbar badge.** The badge shows the volume percentage, or `≈` when audio processing
   is enabled at 100% volume.
-- **Other tabs playing audio.** The popup lists these tabs with a volume slider and `≈` and 🎤
-  buttons for each one.
+- **Live tab mixer.** The list updates while the popup is open. The speaker button uses
+  Firefox's tab mute and preserves the volume slider setting.
+- **Player compatibility.** The popup shows when a player only supports volume up to 100%.
+  If boosting makes a site go silent, enable **Режим совместимости для сайта** (Compatibility
+  mode for this site) in Settings. The current tab reloads with volume control up to 100%
+  and effects disabled. Other open tabs on the site pick up the mode when reloaded.
 
-Loudness leveling, Clean Voice, and per-site saving are in the **Настройки** (Settings) menu.
-The right side of the header shows which options are enabled while the menu is collapsed.
+Loudness leveling, Clean Voice, per-site saving, and compatibility mode are in the
+**Настройки** (Settings) menu. The header shows which options are enabled while the menu is
+collapsed.
 
 ### What happens when you navigate
 
@@ -36,8 +41,8 @@ The right side of the header shows which options are enabled while the menu is c
 ## Privacy
 
 Audio is processed locally in Firefox. The extension sends no telemetry. Tab settings are
-kept in session storage until the browser closes. Saved site settings are kept in the
-extension's local storage.
+kept in session storage until the browser closes. Saved site settings and compatibility
+mode are kept in the extension's local storage.
 
 ## Installation
 
@@ -92,6 +97,7 @@ npx web-ext lint
 
 - `storage.session` holds `"tab:<id>": { volume, level, voice, site }` until the browser closes.
 - `storage.local` holds `"site:<host>": { volume, level, voice }` across browser restarts.
+- `storage.local` holds `"compatibility:<host>": true` separately from saved volume and effects.
 - The popup sends `set-state` to the background script. The script saves the new values,
   updates any saved settings for the current site, refreshes the badge, and broadcasts
   `set-state` to all frames in the tab.
@@ -118,6 +124,8 @@ npx web-ext lint
 - **`el.volume` fallback.** When a file is served from another origin without CORS, Web Audio
   outputs silence for security. For such elements, the extension adjusts the element's
   `volume` property directly. This caps volume at 100% and leaves the effects unavailable.
+- The extension checks the source again when media metadata loads. Compatibility mode
+  uses `el.volume` for all players on the site.
 - A tab opened with default settings only connects its media players to Web Audio after
   you change the volume or enable an effect.
 
@@ -157,7 +165,9 @@ The settings are at the top of `content/content.js`.
   also need to connect that video, such as visualizers, may stop working. A tab opened with
   the default settings avoids this conflict until you change the volume or enable an effect.
 - If a same-origin media URL redirects to another origin without CORS, playback may become
-  silent after you change the settings. Reset the settings and refresh the page to recover.
+  silent after you change the settings. The same can happen if a player already connected
+  to Web Audio switches to a cross-origin source without CORS. Enable compatibility mode
+  for the site to recover.
 - The extension cannot run on protected pages such as `about:*`, `addons.mozilla.org`, or
   Firefox's built-in PDF viewer.
 - Web Audio can add a few tens of milliseconds of audio latency.

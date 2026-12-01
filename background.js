@@ -5,6 +5,7 @@ const SETTINGS = ['volume', 'level', 'voice'];
 
 const tabKey = (tabId) => `tab:${tabId}`;
 const siteKey = (host) => `site:${host}`;
+const compatibilityKey = (host) => `compatibility:${host}`;
 const clamp = (v) => (Number.isFinite(v) ? Math.min(MAX_VOLUME, Math.max(0, v)) : 1);
 
 const normalize = (s) => ({
@@ -61,6 +62,13 @@ async function readSite(host) {
   return data[key] ? normalize(data[key]) : null;
 }
 
+async function readCompatibility(host) {
+  if (!host) return false;
+  const key = compatibilityKey(host);
+  const data = await browser.storage.local.get(key);
+  return data[key] === true;
+}
+
 async function siteOfTab(tabId) {
   const tab = await browser.tabs.get(tabId).catch(() => null);
   return tab ? siteOf(tab.url) : null;
@@ -85,8 +93,9 @@ function updateBadge(tabId, { volume, level, voice }) {
 
 const updateTab = (tabId, patch) =>
   serial(async () => {
+    const tab = await browser.tabs.get(tabId);
     const state = normalize({ ...(await readTab(tabId)), ...patch });
-    const host = await siteOfTab(tabId);
+    const host = siteOf(tab.url);
     if (host && (await readSite(host))) {
       state.site = host;
       await browser.storage.local.set({ [siteKey(host)]: settingsOf(state) });
@@ -134,16 +143,33 @@ const rememberSite = (tabId, remember) =>
 const siteInfo = (tabId) =>
   serial(async () => {
     const host = await siteOfTab(tabId);
-    return { host, remembered: Boolean(host && (await readSite(host))) };
+    const [remembered, compatibility] = await Promise.all([readSite(host), readCompatibility(host)]);
+    return { host, remembered: Boolean(remembered), compatibility };
   });
+
+const setCompatibility = (tabId, expectedHost, enabled) =>
+  serial(async () => {
+    const host = await siteOfTab(tabId);
+    if (!host || host !== expectedHost) throw new Error('Вкладка перешла на другой сайт');
+
+    const key = compatibilityKey(host);
+    if (enabled) await browser.storage.local.set({ [key]: true });
+    else await browser.storage.local.remove(key);
+  });
+
+async function pageState(tabId, sender) {
+  const topFrame = sender.frameId === 0;
+  const host = siteOf(topFrame ? sender.url : sender.tab.url);
+  const state = await (topFrame ? onPageLoad(tabId, sender.url) : serial(() => readTab(tabId)));
+  return { ...settingsOf(state), compatibility: await readCompatibility(host) };
+}
 
 browser.runtime.onMessage.addListener((msg, sender) => {
   switch (msg?.type) {
     case 'get-state': {
       const tabId = sender.tab?.id;
       if (tabId === undefined) return Promise.resolve(settingsOf(normalize(null)));
-      if (sender.frameId === 0) return onPageLoad(tabId, sender.url).then(settingsOf);
-      return serial(() => readTab(tabId)).then(settingsOf);
+      return pageState(tabId, sender);
     }
     case 'get-states':
       return serial(readAllTabs);
@@ -156,6 +182,10 @@ browser.runtime.onMessage.addListener((msg, sender) => {
       return siteInfo(msg.tabId);
     case 'remember-site':
       return rememberSite(msg.tabId, msg.remember === true);
+    case 'set-compatibility':
+      return setCompatibility(msg.tabId, msg.host, msg.enabled === true).then(() =>
+        browser.tabs.reload(msg.tabId),
+      );
   }
 });
 
@@ -169,5 +199,5 @@ browser.tabs.onUpdated.addListener(
 );
 
 browser.tabs.onRemoved.addListener((tabId) => {
-  browser.storage.session.remove(tabKey(tabId));
+  serial(() => browser.storage.session.remove(tabKey(tabId))).catch(() => {});
 });

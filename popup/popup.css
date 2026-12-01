@@ -94,6 +94,41 @@ section {
   font-variant-numeric: tabular-nums;
 }
 
+.volume-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.mute {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--btn);
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+.mute:hover {
+  background: var(--btn-hover);
+}
+
+.mute[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.mute:focus-visible,
+.slider:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .value.big {
   display: block;
   margin: 6px 0 4px;
@@ -160,11 +195,6 @@ section {
 
 .boost .slider::-moz-range-thumb {
   border-color: var(--boost);
-}
-
-.slider:focus,
-.slider:focus-visible {
-  outline: none;
 }
 
 .presets {
@@ -371,6 +401,22 @@ section {
   font-size: 12px;
 }
 
+.row .note {
+  margin-top: 6px;
+}
+
+.limited .mark-100 {
+  display: none;
+}
+
+.presets button:disabled,
+.switch-row:has(input:disabled),
+.chip:has(input:disabled),
+.mute:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .disabled .slider,
 .disabled .presets,
 .disabled .value,
@@ -421,6 +467,10 @@ h2 {
   align-items: center;
   gap: 8px;
   margin-top: 4px;
+}
+
+.row-controls .slider {
+  min-width: 0;
 }
 
 .row-controls .value {

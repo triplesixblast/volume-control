@@ -12,7 +12,10 @@
       <span class="title"></span>
     </div>
 
-    <output class="value big">100%</output>
+    <div class="volume-heading">
+      <output class="value big">100%</output>
+      <button type="button" class="mute" aria-label="Выключить звук" aria-pressed="false"></button>
+    </div>
 
     <div class="slider-wrap">
       <input class="slider" type="range" min="0" max="500" step="1" value="100"
@@ -28,6 +31,9 @@
       <button type="button" data-value="300">300%</button>
       <button type="button" data-value="500">500%</button>
     </div>
+
+    <p class="media-note note" role="status" hidden></p>
+    <p class="control-error note" role="alert" hidden></p>
 
     <details class="settings" id="settings">
       <summary>
@@ -66,6 +72,15 @@
             <span class="switch-hint">Громкость и обработка будут включаться на этом сайте сами.</span>
           </span>
         </label>
+
+        <label class="switch-row" id="compatibility-row" hidden>
+          <input type="checkbox" class="visually-hidden" id="compatibility">
+          <span class="switch" aria-hidden="true"></span>
+          <span>
+            <span class="switch-title">Режим совместимости для сайта</span>
+            <span class="switch-hint">Если звук пропадает, оставляет регулировку до 100%. Перезагружает текущую вкладку.</span>
+          </span>
+        </label>
       </div>
     </details>
 
@@ -77,7 +92,7 @@
   </section>
 
   <section id="others-section" hidden>
-    <h2>Другие вкладки со звуком</h2>
+    <h2>Другие вкладки</h2>
     <ul id="others"></ul>
   </section>
 
@@ -107,7 +122,10 @@
             </svg>
           </span>
         </label>
+        <button type="button" class="mute" aria-label="Выключить звук" aria-pressed="false"></button>
       </div>
+      <p class="media-note note" role="status" hidden></p>
+      <p class="control-error note" role="alert" hidden></p>
     </li>
   </template>
 
