@@ -41,7 +41,7 @@ extension's local storage.
 
 ## Installation
 
-[Install Volume Control from Mozilla Add-ons](https://addons.mozilla.org/en-US/firefox/addon/volume-control-booster/)
+[Install Volume Control from Mozilla Add-ons](https://addons.mozilla.org/en-US/firefox/addon/volume-control-service/)
 
 Firefox 140 or later is required.
 
