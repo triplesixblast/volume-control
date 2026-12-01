@@ -21,7 +21,8 @@ The extension interface is in Russian.
 - **Toolbar badge.** The badge shows the volume percentage, or `≈` when audio processing
   is enabled at 100% volume.
 - **Live tab mixer.** The list updates while the popup is open. The speaker button uses
-  Firefox's tab mute and preserves the volume slider setting.
+  Firefox's tab mute. The slider stays at 0% while muted and returns to its previous level
+  when the tab is unmuted.
 - **Player compatibility.** The popup shows when a player only supports volume up to 100%.
   If boosting makes a site go silent, enable **Режим совместимости для сайта** (Compatibility
   mode for this site) in Settings. The current tab reloads with volume control up to 100%

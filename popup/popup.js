@@ -41,12 +41,13 @@ function setupBlock(block, initialTab, initialState, onRender = () => {}) {
     const blocked = support.has('blocked');
     const limited = compatibility || (!full && (support.has('limited') || blocked));
     const unavailable = reachable === false;
+    const muted = tab.mutedInfo?.muted === true;
     max = limited ? 100 : MAX_PCT;
 
-    const pct = Math.min(max, Math.round(state.volume * 100));
+    const pct = muted ? 0 : Math.min(max, Math.round(state.volume * 100));
     slider.max = max;
     slider.value = pct;
-    slider.disabled = unavailable;
+    slider.disabled = unavailable || muted;
     output.textContent = `${pct}%`;
     block.classList.toggle('boost', pct > 100);
     block.classList.toggle('limited', limited);
@@ -54,7 +55,7 @@ function setupBlock(block, initialTab, initialState, onRender = () => {}) {
 
     for (const button of presets) {
       const value = Number(button.dataset.value);
-      button.disabled = unavailable || value > max;
+      button.disabled = slider.disabled || value > max;
       button.classList.toggle('active', value === pct);
     }
     for (const toggle of toggles) {
@@ -79,7 +80,6 @@ function setupBlock(block, initialTab, initialState, onRender = () => {}) {
     if (note.textContent !== message) note.textContent = message;
     note.hidden = !message;
 
-    const muted = tab.mutedInfo?.muted === true;
     mute.disabled = mutePending;
     mute.textContent = muted ? '🔇' : '🔊';
     mute.title = muted ? 'Включить звук' : 'Выключить звук';
@@ -120,6 +120,7 @@ function setupBlock(block, initialTab, initialState, onRender = () => {}) {
   }
 
   function setVolume(pct) {
+    if (slider.disabled) return;
     pct = Math.max(0, Math.min(max, Math.round(pct)));
     if (pct === Math.round(state.volume * 100)) return;
     setSettings({ volume: pct / 100 });
